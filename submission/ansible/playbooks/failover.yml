@@ -1,0 +1,15 @@
+---
+- name: Trigger Failover
+  hosts: all
+  become: yes
+  tasks:
+    - name: Failover to replica
+      command: redis-cli cluster failover
+      register: failover_result
+
+    - name: Wait for failover to complete
+      command: redis-cli cluster nodes
+      register: nodes_status
+      until: '"myself,master" in nodes_status.stdout'
+      retries: 30
+      delay: 2

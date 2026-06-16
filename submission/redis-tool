@@ -1,0 +1,87 @@
+#!/bin/bash
+
+# Redis Lifecycle Tool - Java CLI Wrapper
+
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# --- Prerequisite Check ---
+
+check_dependency() {
+    local cmd=$1
+    local name=$2
+    local install_msg=$3
+    local version
+    if command -v "$cmd" &> /dev/null; then
+        version=$($cmd --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+        export "${name^^}_BIN"="$cmd"
+        echo "✓ $name $version found"
+    elif command -v "$cmd.exe" &> /dev/null; then
+        version=$($cmd.exe --version 2>&1 | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)
+        export "${name^^}_BIN"="$cmd.exe"
+        echo "✓ $name $version found"
+    else
+        echo "✗ $name not found"
+        echo "  $install_msg"
+        exit 1
+    fi
+}
+
+echo "Checking prerequisites..."
+
+# 0. SSH Key Permissions Fix (for WSL/Windows)
+SSH_KEY="$SCRIPT_DIR/ansible/id_rsa"
+TEMP_KEY="/tmp/id_rsa_redis_$(whoami)"
+if [ -f "$SSH_KEY" ]; then
+    cp "$SSH_KEY" "$TEMP_KEY"
+    chmod 600 "$TEMP_KEY"
+    export REDIS_SSH_KEY="$TEMP_KEY"
+fi
+export ANSIBLE_HOST_KEY_CHECKING=False
+
+# 1. Container Runtime (Podman or Docker)
+if command -v podman &> /dev/null; then
+    check_dependency "podman" "Podman" "Install Podman: https://podman.io/docs/installation"
+    export RUNTIME="podman"
+elif command -v docker &> /dev/null; then
+    check_dependency "docker" "Docker" "Install Docker: https://docs.docker.com/engine/install/"
+    export RUNTIME="docker"
+else
+    echo "✗ Container runtime not found (Docker or Podman)"
+    echo "  Install Podman: https://podman.io/docs/installation"
+    echo "  Install Docker: https://docs.docker.com/engine/install/"
+    exit 1
+fi
+
+# 2. Ansible
+check_dependency "ansible-playbook" "Ansible" "Install: pip install ansible (or use your OS package manager)"
+
+# 3. Java
+check_dependency "java" "Java" "Install Java 17 or higher"
+
+# 4. Maven
+MVN_LOCAL="$SCRIPT_DIR/../apache-maven-3.9.5/bin/mvn"
+if [ -f "$MVN_LOCAL" ]; then
+    export MVN_BIN="$MVN_LOCAL"
+    echo "✓ Maven found in project root"
+else
+    check_dependency "mvn" "Mvn" "Install Maven: https://maven.apache.org/install.html"
+fi
+
+echo "Proceeding..."
+
+# --- Java CLI Build & Run ---
+
+JAVA_DIR="$SCRIPT_DIR/java-cli"
+JAR_FILE="$JAVA_DIR/target/redis-lifecycle-tool-1.0-SNAPSHOT.jar"
+
+# Build if JAR doesn't exist
+if [ ! -f "$JAR_FILE" ]; then
+    echo "Building Java CLI tool..."
+    (cd "$JAVA_DIR" && "$MVN_BIN" clean package -DskipTests -q)
+fi
+
+# Run Java CLI
+cd "$SCRIPT_DIR"
+"$JAVA_BIN" -jar "java-cli/target/redis-lifecycle-tool-1.0-SNAPSHOT.jar" "$@"

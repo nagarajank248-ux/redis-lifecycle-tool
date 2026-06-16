@@ -1,0 +1,33 @@
+---
+- name: Get Cluster Status
+  hosts: redis-node-1
+  become: yes
+  tasks:
+    - name: Get cluster nodes
+      command: redis-cli cluster nodes
+      register: cluster_nodes
+
+    - name: Get cluster info
+      command: redis-cli cluster info
+      register: cluster_info
+
+    - name: Get memory usage and key count for all nodes
+      shell: |
+        mem=$(redis-cli -h {{ item }} info memory | grep used_memory_human | cut -d: -f2 | tr -d '\r')
+        keys=$(redis-cli -h {{ item }} dbsize | tr -d '\r')
+        echo "mem:$mem,keys:$keys"
+      loop: "{{ groups['redis_nodes'] | map('extract', hostvars, 'container_ip') | list }}"
+      register: nodes_stats
+
+    - name: Get redis version for all nodes
+      shell: "redis-cli -h {{ item }} info server | grep redis_version | cut -d: -f2 | tr -d '\r'"
+      loop: "{{ groups['redis_nodes'] | map('extract', hostvars, 'container_ip') | list }}"
+      register: nodes_version
+
+    - name: Print status data
+      debug:
+        msg:
+          nodes: "{{ cluster_nodes.stdout_lines }}"
+          info: "{{ cluster_info.stdout_lines }}"
+          stats: "{{ nodes_stats.results | map(attribute='stdout') | list }}"
+          versions: "{{ nodes_version.results | map(attribute='stdout') | list }}"

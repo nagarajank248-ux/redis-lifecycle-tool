@@ -1,0 +1,7 @@
+---
+- name: restart redis
+  shell: |
+    pkill redis-server || true
+    sleep 1
+    /usr/local/bin/redis-server /etc/redis/redis.conf --daemonize yes
+    sleep 2

@@ -1,0 +1,28 @@
+Checking prerequisites...
+✓ Docker 29.5.2 found
+✓ Ansible 2.20.1 found
+✓ Java 21.0.9 found
+✓ Maven found in project root
+Proceeding...
+Seeding 1000 keys...
+
+PLAY [Seed Cluster Data] ****************************************************************************************************************
+
+TASK [Gathering Facts] ******************************************************************************************************************
+[WARNING]: Host 'redis-node-1' is using the discovered Python interpreter at '/usr/bin/python3.10', but future installation of another Py
+thon interpreter could cause a different interpreter to be discovered. See https://docs.ansible.com/ansible-core/2.20/reference_appendices/interpreter_discovery.html for more information.
+ok: [redis-node-1]
+
+TASK [Run seed script] ******************************************************************************************************************
+changed: [redis-node-1]
+
+TASK [Get distribution] *****************************************************************************************************************
+changed: [redis-node-1]
+
+TASK [Print seed summary] ***************************************************************************************************************
+ok: [redis-node-1] => {
+    "msg": "Total keys inserted: 1000\nFailures: 0\nDistribution across masters:\n Master 10.10.0.11: 333 keys\n Master 10.10.0.12: 324 keys\n Master 10.10.0.13: 343 keys\n"
+}
+
+PLAY RECAP ******************************************************************************************************************************
+redis-node-1               : ok=4    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0

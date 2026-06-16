@@ -1,0 +1,63 @@
+---
+- name: Install dependencies
+  apt:
+    name:
+      - build-essential
+      - tcl
+      - wget
+      - pkg-config
+    state: present
+    update_cache: yes
+
+- name: Check if Redis is already installed
+  command: redis-server --version
+  register: redis_version_check
+  ignore_errors: yes
+  changed_when: false
+
+- name: Download and compile Redis
+  block:
+    - name: Download Redis source
+      get_url:
+        url: "http://download.redis.io/releases/redis-{{ redis_version }}.tar.gz"
+        dest: "/tmp/redis-{{ redis_version }}.tar.gz"
+
+    - name: Extract Redis source
+      unarchive:
+        src: "/tmp/redis-{{ redis_version }}.tar.gz"
+        dest: /tmp
+        remote_src: yes
+
+    - name: Compile and install Redis
+      shell: |
+        cd /tmp/redis-{{ redis_version }}
+        make -j$(nproc)
+        make install
+      when: redis_version_check.failed or (redis_version not in redis_version_check.stdout)
+      notify: restart redis
+
+    - name: Create Redis config directory
+      file:
+        path: /etc/redis
+        state: directory
+
+    - name: Create Redis data directory
+      file:
+        path: /var/lib/redis
+        state: directory
+
+    - name: Copy Redis config
+      template:
+        src: redis.conf.j2
+        dest: /etc/redis/redis.conf
+      notify: restart redis
+
+    - name: Ensure Redis is started
+      shell: |
+        if ! pgrep redis-server; then
+          /usr/local/bin/redis-server /etc/redis/redis.conf --daemonize yes
+          sleep 2
+        fi
+        pgrep redis-server
+      register: redis_start_result
+      changed_when: false

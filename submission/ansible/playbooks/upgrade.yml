@@ -1,0 +1,14 @@
+---
+- name: Upgrade Node
+  hosts: all
+  become: yes
+  tasks:
+    - name: Apply Redis Role
+      include_role:
+        name: redis
+    
+    - name: Force restart to use new binary
+      shell: |
+        pkill redis-server || true
+        /usr/local/bin/redis-server /etc/redis/redis.conf --daemonize yes
+      changed_when: true

@@ -1,0 +1,32 @@
+---
+- name: Provision Redis Nodes
+  hosts: redis_nodes
+  become: yes
+  roles:
+    - redis
+
+- name: Form Cluster
+  hosts: redis-node-1
+  become: yes
+  tasks:
+    - name: Check if cluster is already formed
+      command: redis-cli cluster info
+      register: cluster_info
+      ignore_errors: yes
+      changed_when: false
+
+    - name: Create cluster
+      command: >
+        redis-cli --cluster create
+        10.10.0.11:6379 10.10.0.12:6379 10.10.0.13:6379
+        10.10.0.14:6379 10.10.0.15:6379 10.10.0.16:6379
+        --cluster-replicas 1
+        --cluster-yes
+      when: cluster_info.failed or ("cluster_state:ok" not in cluster_info.stdout)
+
+    - name: Wait for cluster to be healthy
+      command: redis-cli cluster info
+      register: cluster_info_healthy
+      until: '"cluster_state:ok" in cluster_info_healthy.stdout'
+      retries: 5
+      delay: 2

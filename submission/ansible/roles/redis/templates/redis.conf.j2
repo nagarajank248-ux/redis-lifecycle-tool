@@ -1,0 +1,10 @@
+port 6379
+cluster-enabled yes
+cluster-config-file nodes.conf
+cluster-node-timeout 5000
+appendonly yes
+dir /var/lib/redis
+bind 0.0.0.0
+protected-mode no
+daemonize no
+#Force restart handler to run

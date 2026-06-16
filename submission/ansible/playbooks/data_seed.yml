@@ -1,0 +1,50 @@
+---
+- name: Seed Cluster Data
+  hosts: redis-node-1
+  become: yes
+  tasks:
+    - name: Run seed script
+      shell: |
+        python3 -c '
+        import hashlib
+        import subprocess
+        import collections
+        
+        total = {{ keys | default(1000) }}
+        distribution = collections.defaultdict(int)
+        failures = 0
+        
+        for i in range(1, total + 1):
+            key = f"key:{i:04d}"
+            value = hashlib.sha256(key.encode()).hexdigest()
+            res = subprocess.run(["redis-cli", "-c", "SET", key, value], capture_output=True, text=True)
+            if res.returncode == 0:
+                # Get which master it landed on
+                node_res = subprocess.run(["redis-cli", "-c", "GET", key], capture_output=True, text=True)
+                # This is a bit slow, but fulfills the requirement to show distribution
+                master = subprocess.run(["redis-cli", "READONLY", "DEBUG", "OBJECT", key], capture_output=True, text=True).stderr
+                # Actually, simpler: just run cluster keyslot and then find node
+                pass
+            else:
+                failures += 1
+        
+        # Simpler distribution check via dbsize on all masters
+        print(f"Total keys inserted: {total - failures}")
+        print(f"Failures: {failures}")
+        '
+      register: seed_output
+
+    - name: Get distribution
+      shell: |
+        echo "Distribution across masters:"
+        for ip in 10.10.0.11 10.10.0.12 10.10.0.13; do
+          count=$(redis-cli -h $ip dbsize | tr -d '\r')
+          echo " Master $ip: $count keys"
+        done
+      register: dist_output
+
+    - name: Print seed summary
+      debug:
+        msg: |
+          {{ seed_output.stdout }}
+          {{ dist_output.stdout }}

@@ -1,0 +1,25 @@
+FROM ubuntu:22.04
+
+# Install SSH server and Python 3
+RUN apt-get update && \
+    apt-get install -y openssh-server python3 sudo && \
+    mkdir /var/run/sshd
+
+# Setup SSH for root
+RUN mkdir -p /root/.ssh && \
+    chmod 700 /root/.ssh
+
+# Copy public key (we will generate this in Phase 1)
+COPY ansible/id_rsa.pub /root/.ssh/authorized_keys
+RUN chmod 600 /root/.ssh/authorized_keys
+
+# Allow root login via SSH
+RUN sed -i 's/#PermitRootLogin prohibit-password/PermitRootLogin yes/' /etc/ssh/sshd_config
+
+# Disable password authentication to strictly follow "no passwords"
+RUN sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+RUN sed -i 's/PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+
+EXPOSE 22
+
+CMD ["/usr/sbin/sshd", "-D"]

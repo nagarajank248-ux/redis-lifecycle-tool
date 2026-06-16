@@ -1,0 +1,16 @@
+version: '3.8'
+services:
+  redis-1:
+    image: redis:latest
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+    networks:
+      - redis-net
+  redis-2:
+    image: redis:latest
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes
+    networks:
+      - redis-net
+  # Ithu pola 6 nodes-kkum define pannunga (redis-3 to redis-6)
+networks:
+  redis-net:
+    driver: bridge
